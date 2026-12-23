@@ -1,6 +1,7 @@
 export const W=480,H=600,R=7,STEP=1/120;
-export const POWERS={wide:{name:'Wide paddle',seconds:12,color:'#9af5d5',letter:'W'},slow:{name:'Slow ball',seconds:8,color:'#9ccaff',letter:'S'},shield:{name:'Shield',seconds:12,color:'#ffd485',letter:'+'}};
-const POWER_ORDER=['wide','slow','shield'],DROP_RADIUS=11,SHIELD_Y=H-18;
+export const POWERS={wide:{name:'Wide paddle',seconds:12,color:'#9af5d5',letter:'W'},slow:{name:'Slow ball',seconds:8,color:'#9ccaff',letter:'S'},shield:{name:'Shield',seconds:12,color:'#ffd485',letter:'+'},shrink:{name:'Narrow paddle',seconds:9,color:'#ff6b7e',letter:'−',bad:true},rush:{name:'Fast ball',seconds:7,color:'#ff876b',letter:'!',bad:true}};
+const POWER_KEYS=Object.keys(POWERS),DROP_ORDER=['wide','slow','shrink','shield','rush'],DROP_RADIUS=11,SHIELD_Y=H-18;
+const emptyPowers=()=>Object.fromEntries(POWER_KEYS.map(k=>[k,0]));
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const shape=(name,colors,rows)=>({name,colors,rows});
 export const levels=[
@@ -35,31 +36,33 @@ export function makeBricks(level,width=W){
 }
 function paddleWidth(level,width){return Math.min(width*.31,Math.max(43,(98-4.3*(level-1))*Math.pow(width/480,.42)))}
 function classicWidth(width){return Math.min(width*.26,Math.max(45,84*Math.pow(width/480,.42)))}
-function actualWidth(g){const base=paddleWidth(g.level,g.width);return g.powers.wide>0?Math.min(g.width*.46,base*1.55):base}
+function actualWidth(g){const base=paddleWidth(g.level,g.width);return g.powers.wide>0?Math.min(g.width*.46,base*1.55):g.powers.shrink>0?Math.max(30,base*.65):base}
 function updatePaddle(g){const center=g.paddle.x+g.paddle.w/2;g.paddle.w=actualWidth(g);g.paddle.x=clamp(center-g.paddle.w/2,0,g.width-g.paddle.w)}
-function clearPowers(g){if(g.mode!=='bricks')return;g.drops=[];g.powers={wide:0,slow:0,shield:0};updatePaddle(g)}
+function clearPowers(g){if(g.mode!=='bricks')return;g.drops=[];g.powers=emptyPowers();updatePaddle(g)}
 function dropPower(g,brick){
  g.broken++;if(g.broken!==4&&!(g.broken>4&&(g.broken-4)%5===0))return;
- const kind=POWER_ORDER[g.powerCursor++%POWER_ORDER.length];
+ const kind=DROP_ORDER[g.powerCursor++%DROP_ORDER.length];
  g.drops.push({kind,x:brick.x+brick.w/2,y:brick.y+brick.h/2});
 }
 function powerTick(g,dt){
  if(g.mode!=='bricks')return;
- const hadWide=g.powers.wide>0;
- for(const kind of POWER_ORDER)g.powers[kind]=Math.max(0,g.powers[kind]-dt);
- if(hadWide&&g.powers.wide===0)updatePaddle(g);
+ const oldWidth=actualWidth(g);
+ for(const kind of POWER_KEYS)g.powers[kind]=Math.max(0,g.powers[kind]-dt);
+ if(oldWidth!==actualWidth(g))updatePaddle(g);
  const active=[];
  for(const d of g.drops){const last=d.y;d.y+=145*dt;
   if(last+DROP_RADIUS<=g.paddle.y+.03&&d.y+DROP_RADIUS>=g.paddle.y&&d.x+DROP_RADIUS>=g.paddle.x&&d.x-DROP_RADIUS<=g.paddle.x+g.paddle.w){
+   const opposite={wide:'shrink',shrink:'wide',slow:'rush',rush:'slow'}[d.kind];
+   if(opposite)g.powers[opposite]=0;
    g.powers[d.kind]=POWERS[d.kind].seconds;
-   if(d.kind==='wide')updatePaddle(g);
+   if(d.kind==='wide'||d.kind==='shrink')updatePaddle(g);
    g.event={kind:'power',power:d.kind,x:d.x,y:g.paddle.y};
   }else if(d.y-DROP_RADIUS<=H)active.push(d);
  }
  g.drops=active;
 }
 export function createGame(mode='bricks',level=1,width=W){
- const g={mode,level:clamp(Math.floor(level)||1,1,10),width,phase:'ready',score:0,lives:3,player:0,cpu:0,paddle:{x:0,y:558,w:0,h:12},ai:{x:0,y:26,w:84,h:12},ball:{x:width/2,y:532,vx:0,vy:0},bricks:[],serveCount:0,event:null,drops:[],powers:{wide:0,slow:0,shield:0},broken:0,powerCursor:0};
+ const g={mode,level:clamp(Math.floor(level)||1,1,10),width,phase:'ready',score:0,lives:3,player:0,cpu:0,paddle:{x:0,y:558,w:0,h:12},ai:{x:0,y:26,w:84,h:12},ball:{x:width/2,y:532,vx:0,vy:0},bricks:[],serveCount:0,event:null,drops:[],powers:emptyPowers(),broken:0,powerCursor:0};
  g.paddle.w=mode==='bricks'?paddleWidth(g.level,width):classicWidth(width);g.ai.w=classicWidth(width);g.paddle.x=(width-g.paddle.w)/2;g.ai.x=(width-g.ai.w)/2;
  if(mode==='bricks')g.bricks=makeBricks(g.level,width);
  resetServe(g);return g;
@@ -122,7 +125,7 @@ export function step(g,dt=STEP,axis=0){
   const goal=b.vy<0?b.x:g.width/2,center=g.ai.x+g.ai.w/2;
   g.ai.x=clamp(g.ai.x+clamp(goal-center,-190*Math.sqrt(g.width/480)*dt,190*Math.sqrt(g.width/480)*dt),0,g.width-g.ai.w);
  }
- const ballDt=g.mode==='bricks'&&g.powers.slow>0?dt*.66:dt;b.x+=b.vx*ballDt;b.y+=b.vy*ballDt;
+ const ballDt=g.mode==='bricks'?(g.powers.slow>0?dt*.66:g.powers.rush>0?dt*1.25:dt):dt;b.x+=b.vx*ballDt;b.y+=b.vy*ballDt;
  if(b.x<=R){b.x=R;b.vx=Math.abs(b.vx);}if(b.x>=g.width-R){b.x=g.width-R;b.vx=-Math.abs(b.vx);}
  if(g.mode==='bricks'&&b.y<=R){b.y=R;b.vy=Math.abs(b.vy);}
  const p=g.paddle,a=g.ai;

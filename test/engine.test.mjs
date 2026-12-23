@@ -99,10 +99,33 @@ test('shield catches a missed ball once, consumes power and preserves lives',()=
 });
 test('uncollected powers fall away; active bonuses are cleared on a lost life or level clear',()=>{
  const g=createGame();start(g);Object.assign(g.ball,{x:100,y:410,vx:0,vy:0});g.drops.push({kind:'wide',x:15,y:H+10});step(g);assert.equal(g.drops.length,0);assert.equal(g.powers.wide,0);
- catchDrop(g,'wide');catchDrop(g,'slow');assert.ok(g.powers.wide&&g.powers.slow);Object.assign(g.ball,{x:20,y:H+R+1,vx:0,vy:350});step(g);assert.deepEqual(g.powers,{wide:0,slow:0,shield:0});
- start(g);catchDrop(g,'wide');const b=g.bricks[0];g.bricks.forEach(q=>q.hp=0);b.hp=1;Object.assign(g.ball,{x:b.x+b.w/2,y:b.y+b.h+R+1,vx:0,vy:-300});step(g);assert.equal(g.phase,'level-clear');assert.deepEqual(g.powers,{wide:0,slow:0,shield:0});assert.equal(g.drops.length,0);assert.ok(advance(g));assert.equal(g.level,2);
+ catchDrop(g,'wide');catchDrop(g,'slow');assert.ok(g.powers.wide&&g.powers.slow);Object.assign(g.ball,{x:20,y:H+R+1,vx:0,vy:350});step(g);assert.deepEqual(g.powers,{wide:0,slow:0,shield:0,shrink:0,rush:0});
+ start(g);catchDrop(g,'wide');const b=g.bricks[0];g.bricks.forEach(q=>q.hp=0);b.hp=1;Object.assign(g.ball,{x:b.x+b.w/2,y:b.y+b.h+R+1,vx:0,vy:-300});step(g);assert.equal(g.phase,'level-clear');assert.deepEqual(g.powers,{wide:0,slow:0,shield:0,shrink:0,rush:0});assert.equal(g.drops.length,0);assert.ok(advance(g));assert.equal(g.level,2);
 });
 test('classic mode never processes power drops and resets scores when a new match is created',()=>{
  const g=createGame('classic');start(g);g.drops.push({kind:'wide',x:g.paddle.x+g.paddle.w/2,y:g.paddle.y-11-.5});step(g);
  assert.equal(g.powers.wide,0);assert.equal(g.bricks.length,0);assert.equal(createGame('classic').player,0);
+});
+
+test('red nerfs join the drop cycle after positives; red and good effects have distinct metadata',()=>{
+ const g=createGame();start(g);const b=g.bricks[0],keep={x:400,y:30,w:20,h:20,hp:1,max:1,row:0};g.bricks=[b,keep];g.broken=3;
+ const kinds=[];for(let i=0;i<5;i++){b.hp=1;Object.assign(g.ball,{x:b.x+b.w/2,y:b.y+b.h+R+1,vx:0,vy:-300});step(g);kinds.push(g.drops.at(-1).kind);g.drops=[];g.broken+=4;}
+ assert.deepEqual(kinds,['wide','slow','shrink','shield','rush']);assert.ok(POWERS.shrink.bad&&POWERS.rush.bad&&!POWERS.wide.bad);
+});
+test('narrow paddle lasts nine seconds, replaces wide paddle and restores original width',()=>{
+ const g=createGame();start(g);Object.assign(g.ball,{x:120,y:410,vx:0,vy:0});const base=g.paddle.w;
+ catchDrop(g,'wide');assert.ok(g.paddle.w>base);catchDrop(g,'shrink');assert.equal(g.powers.wide,0);assert.equal(g.powers.shrink,9);assert.equal(g.paddle.w,base*.65);
+ pause(g);step(g);assert.equal(g.powers.shrink,9);start(g);
+ for(let i=0;i<Math.ceil(9/STEP)+2;i++)step(g);assert.equal(g.powers.shrink,0);assert.equal(g.paddle.w,base);
+ catchDrop(g,'shrink');catchDrop(g,'wide');assert.equal(g.powers.shrink,0);assert.ok(g.paddle.w>base);
+});
+test('fast ball raises motion by 25%, opposes slow and expires without changing base velocity',()=>{
+ const g=createGame();start(g);Object.assign(g.ball,{x:120,y:410,vx:120,vy:0});catchDrop(g,'slow');catchDrop(g,'rush');
+ assert.equal(g.powers.slow,0);assert.equal(g.powers.rush,7);const x=g.ball.x;step(g);assert.ok(Math.abs(g.ball.x-x-120*STEP*1.25)<1e-6);assert.equal(g.ball.vx,120);
+ g.powers.rush=STEP/2;const next=g.ball.x;step(g);assert.ok(Math.abs(g.ball.x-next-120*STEP)<1e-6);
+ catchDrop(g,'rush');catchDrop(g,'slow');assert.equal(g.powers.rush,0);assert.equal(g.powers.slow,8);
+});
+test('missed red drops never activate; no nerf carries past a missed ball',()=>{
+ const g=createGame();start(g);Object.assign(g.ball,{x:100,y:410,vx:0,vy:0});g.drops.push({kind:'shrink',x:15,y:H+10});step(g);assert.equal(g.powers.shrink,0);assert.equal(g.drops.length,0);
+ catchDrop(g,'rush');catchDrop(g,'shrink');assert.ok(g.powers.rush&&g.powers.shrink);Object.assign(g.ball,{x:20,y:H+R+1,vx:0,vy:350});step(g);assert.equal(g.lives,2);assert.ok(Object.values(g.powers).every(v=>v===0));
 });
