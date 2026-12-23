@@ -2,7 +2,7 @@
 
 A full-window browser arcade by Rahul Kumar Manna. Choose Classic Pong or Brick Breaker to start.
 
-- Brick Breaker: ten distinct pixel-art boards, from a heart to the final crown.
+- Brick Breaker: ten distinct pixel-art boards, from a heart to the final crown, with textured ceramic bricks, visible damage, metal paddles and a chrome ball.
 - Catch falling bonuses with the paddle: Wide Paddle (12 seconds), Slow Ball (8 seconds), and Shield (12 seconds or one save). Avoid red diamond nerfs: Narrow Paddle (9 seconds, 35% smaller) and Fast Ball (7 seconds, 25% faster). Opposing effects replace each other; all effects expire during play and reset on a lost life or new level.
 - Classic Pong: play against the computer, first to seven points.
 - Levels unlock sequentially after clearing every brick. Increasing speed, narrower paddles and reinforced bricks raise difficulty.

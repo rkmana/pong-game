@@ -73,15 +73,96 @@ function resize(){
  if(r.width>0&&r.height>0){
   canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);
   const newWidth=Math.max(200,Math.round(r.width*H/r.height));
-  if(Math.abs(newWidth-game.width)>1){resizeGame(game,newWidth);trail=[];particles=[];}
+  if(Math.abs(newWidth-game.width)>1){resizeGame(game,newWidth);brickTiles.clear();trail=[];particles=[];}
   draw();
  }
 }
 new ResizeObserver(resize).observe(canvas);
 function roundRect(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,Math.min(r,h/2,w/2));ctx.fill()}
+// Material sprites are painted once, then reused at game speed. No external
+// images, WebGL, or per-frame texture generation are needed.
+const brickTiles=new Map();
+function shade(hex,amount){
+ const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+ const target=amount<0?0:255,t=Math.abs(amount);
+ return 'rgb('+rgb.map(v=>Math.round(v+(target-v)*t)).join(',')+')';
+}
+function gradient(c,y0,y1,stops){
+ const g=c.createLinearGradient(0,y0,0,y1);
+ for(const [p,color] of stops)g.addColorStop(p,color);return g;
+}
+function tile(q,color){
+ const variant=(q.row*13+q.col)%5,key=[q.w.toFixed(2),q.h.toFixed(2),color,q.max,q.hp,variant].join('|');
+ if(brickTiles.has(key))return brickTiles.get(key);
+ const w=q.w,h=q.h,d=3,bitmap=document.createElement('canvas');
+ bitmap.width=Math.ceil(w*d);bitmap.height=Math.ceil(h*d);
+ const c=bitmap.getContext('2d');c.scale(d,d);
+ const r=Math.min(2.8,h*.16),b=Math.min(3.5,h*.20,w*.15);
+ const base=shade(color,-.28),edge=shade(color,-.52);
+ c.beginPath();c.roundRect(.3,.3,w-.6,h-.6,r);c.clip();
+ c.fillStyle=edge;c.fillRect(0,0,w,h);
+ // Deep masonry sides and a chamfer lit from above left.
+ const bevel=gradient(c,0,h,[[0,shade(color,.46)],[.17,shade(color,.09)],[.60,base],[1,shade(color,-.69)]]);
+ c.fillStyle=bevel;c.fillRect(.5,.5,w-1,h-1);
+ const faceBottom=h-b-1;
+ c.beginPath();c.roundRect(b,b*.66,w-2*b,faceBottom-b*.66,Math.min(1.5,b/2));
+ c.fillStyle=gradient(c,b*.66,faceBottom,[[0,shade(color,-.06)],[.42,shade(color,-.18)],[1,shade(color,-.35)]]);c.fill();
+ // Deterministic pores and granular ceramic variation, baked into the sprite.
+ c.save();c.clip();let seed=variant*997+q.max*71+q.hp*17+421;
+ function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+ const grains=Math.round(w*h*1.25);
+ for(let i=0;i<grains;i++){
+  const x=rand()*w,y=rand()*h,a=rand(),size=.18+rand()*.85;
+  c.fillStyle=a>.50?'rgba(255,245,225,'+(.05+rand()*.16)+')':'rgba(28,18,24,'+(.06+rand()*.25)+')';
+  c.fillRect(x,y,size,size*.67);
+ }
+ // Surface scratches, stronger wear after a hit.
+ c.lineWidth=.55;c.strokeStyle='rgba(255,249,229,.14)';
+ for(let i=0;i<4;i++){const x=rand()*w,y=rand()*h;c.beginPath();c.moveTo(x,y);c.lineTo(x+2+rand()*4,y-.8);c.stroke()}
+ if(q.hp<q.max){
+  const damage=q.max-q.hp;
+  for(let j=0;j<damage;j++){
+   const x=w*(.25+j*.30)+variant*.25;
+   const path=()=>{c.beginPath();c.moveTo(x,0);c.lineTo(x+w*.09,h*.32);c.lineTo(x-w*.01,h*.55);c.lineTo(x+w*.16,h);c.moveTo(x-w*.01,h*.55);c.lineTo(x-w*.19,h*.65);};
+   path();c.strokeStyle='rgba(22,12,17,.82)';c.lineWidth=1.1;c.stroke();c.translate(.6,.6);path();c.strokeStyle='rgba(255,238,205,.30)';c.lineWidth=.55;c.stroke();c.translate(-.6,-.6);
+  }
+ }
+ c.restore();
+ // Small inset metal rivets retain the original visible hit-point count.
+ if(q.max>1){const size=Math.min(2.7,w/9);for(let i=0;i<q.hp;i++){
+  const x=w/2+(i-(q.hp-1)/2)*size*2.8,y=h*.52;
+  const stud=c.createRadialGradient(x-size*.3,y-size*.4,.15,x,y,size);
+  stud.addColorStop(0,'#f5e8d1');stud.addColorStop(.35,'#9c8c78');stud.addColorStop(.76,'#463e39');stud.addColorStop(1,'#201d20');
+  c.fillStyle=stud;c.beginPath();c.arc(x,y,size,0,Math.PI*2);c.fill();
+ }}
+ if(brickTiles.size>=512)brickTiles.clear();brickTiles.set(key,bitmap);return bitmap;
+}
+function drawPaddle(p,accent){
+ const {x,y,w,h}=p;
+ const r=Math.min(4,h/3);
+ ctx.save();
+ ctx.shadowColor='#000b';ctx.shadowBlur=5;ctx.shadowOffsetY=2;
+ roundRect(x,y,w,h,r,gradient(ctx,y,y+h,[[0,'#f3f8ff'],[.18,'#8b9aa7'],[.35,'#4c5b6a'],[.58,'#b7c5d0'],[.78,'#53606a'],[1,'#17222b']]));
+ ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+ // Brushed steel rail, black rubber grip, and powered status strip.
+ roundRect(x+2,y+1,w-4,h*.22,1,'#eef5f7');
+ const inset=Math.min(5,w*.12),gripW=w-inset*2;
+ roundRect(x+inset,y+h*.27,gripW,h*.45,1,gradient(ctx,y+h*.27,y+h*.72,[[0,'#1d2832'],[.5,'#35424d'],[1,'#111921']]));
+ ctx.strokeStyle='#ffffff20';ctx.lineWidth=.55;
+ ctx.beginPath();for(let i=x+inset+2;i<x+w-inset-1;i+=3){ctx.moveTo(i,y+h*.34);ctx.lineTo(i,y+h*.63);}ctx.stroke();
+ roundRect(x+inset,y+h*.73,gripW,Math.max(1,h*.11),1,accent);
+ ctx.restore();
+}
+function drawBall(ball,accent){
+ const x=ball.x,y=ball.y;
+ const metal=ctx.createRadialGradient(x-R*.37,y-R*.46,R*.08,x,y,R);
+ metal.addColorStop(0,'#fff');metal.addColorStop(.22,'#e9f1f7');metal.addColorStop(.49,'#90a4b4');metal.addColorStop(.72,shade(accent,-.20));metal.addColorStop(1,'#253744');
+ ctx.save();ctx.shadowColor=accent;ctx.shadowBlur=5;ctx.fillStyle=metal;ctx.beginPath();ctx.arc(x,y,R,0,2*Math.PI);ctx.fill();ctx.restore();
+}
 function burst(event){
  if(reduced.matches||!['break','hit'].includes(event.kind))return;
- const color=levels[game.level-1].colors[event.row%3];for(let i=0;i<8;i++){const a=i*2.4;particles.push({x:event.x,y:event.y,vx:Math.cos(a)*90,vy:Math.sin(a)*90,t:.36,color});}
+ const color=levels[game.level-1].colors[Math.min(2,Math.floor(event.row/3))];
+ for(let i=0;i<(event.kind==='break'?12:5);i++){const a=i*2.4,s=2+(i%4)*.75;particles.push({x:event.x,y:event.y,vx:Math.cos(a)*(55+i*6),vy:Math.sin(a)*(55+i*6),t:.46,color,s,angle:a,spin:(i%2?-1:1)*(2+i*.3)});}
  if(particles.length>120)particles.splice(0,particles.length-120);
 }
 function draw(){
@@ -92,15 +173,15 @@ function draw(){
  if(game.mode==='classic'){
   ctx.strokeStyle='#4f6378';ctx.lineWidth=1.5;ctx.setLineDash([10,10]);ctx.beginPath();ctx.moveTo(0,H/2);ctx.lineTo(w,H/2);ctx.stroke();ctx.setLineDash([]);
   ctx.strokeStyle='#3c5063';ctx.beginPath();ctx.arc(w/2,H/2,48,0,Math.PI*2);ctx.stroke();
-  ctx.shadowColor='#8acfff';ctx.shadowBlur=10;roundRect(game.ai.x,game.ai.y,game.ai.w,game.ai.h,5,'#8acfff');ctx.shadowBlur=0;
+  drawPaddle(game.ai,'#8acfff');
  }else{
  const colors=levels[game.level-1].colors;
  for(const q of game.bricks){
-  if(!q.hp)continue;const color=colors[Math.min(2,Math.floor(q.row/3))],r=Math.min(5,q.h/3);
-  ctx.shadowColor=color;ctx.shadowBlur=game.phase==='running'?0:6;roundRect(q.x,q.y,q.w,q.h,r,color);ctx.shadowBlur=0;
-  roundRect(q.x+1,q.y+1,q.w-2,Math.max(1,q.h*.22),r/2,'#ffffff63');
-  roundRect(q.x+1,q.y+q.h*.79,q.w-2,Math.max(1,q.h*.18),r/2,'#07101e40');
-  if(q.max>1){const size=Math.min(3.5,q.w/8);ctx.fillStyle='#1018259c';for(let i=0;i<q.hp;i++){ctx.beginPath();ctx.arc(q.x+q.w/2+(i-(q.hp-1)/2)*(size*2.6),q.y+q.h*.53,size,0,Math.PI*2);ctx.fill()}}
+  if(!q.hp)continue;
+  const color=colors[Math.min(2,Math.floor(q.row/3))];
+  // A tiny inset contact shadow fits inside the existing collision shape.
+  ctx.fillStyle='#03090d99';ctx.fillRect(q.x+.5,q.y+1.5,q.w,q.h);
+  ctx.drawImage(tile(q,color),q.x,q.y,q.w,q.h);
  }
   for(const d of game.drops){
    const power=POWERS[d.kind];ctx.shadowColor=power.color;ctx.shadowBlur=reduced.matches?0:12;ctx.fillStyle=power.color;ctx.beginPath();if(power.bad){ctx.moveTo(d.x,d.y-13);ctx.lineTo(d.x+13,d.y);ctx.lineTo(d.x,d.y+13);ctx.lineTo(d.x-13,d.y);ctx.closePath()}else ctx.arc(d.x,d.y,11,0,2*Math.PI);ctx.fill();ctx.shadowBlur=0;
@@ -109,9 +190,15 @@ function draw(){
   if(game.powers.shield>0){ctx.shadowColor=POWERS.shield.color;ctx.shadowBlur=12;roundRect(0,H-18,w,3,1,POWERS.shield.color);ctx.shadowBlur=0;}
  }
  if(!reduced.matches){for(let i=0;i<trail.length;i++){ctx.globalAlpha=(i+1)/trail.length*.27;ctx.fillStyle='#ddff88';ctx.beginPath();ctx.arc(trail[i].x,trail[i].y,3+(i+1)/trail.length*3,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;}
- for(const p of particles){ctx.globalAlpha=Math.min(1,p.t/.36);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,3,3)}ctx.globalAlpha=1;
- const paddleColor=game.powers.shrink>0?POWERS.shrink.color:game.powers.wide>0?POWERS.wide.color:'#dfff79';ctx.shadowColor=paddleColor;ctx.shadowBlur=12;roundRect(game.paddle.x,game.paddle.y,game.paddle.w,game.paddle.h,5,paddleColor);ctx.shadowBlur=0;roundRect(game.paddle.x+4,game.paddle.y+2,game.paddle.w-8,2,1,'#ffffffa0');
- const ballColor=game.powers.rush>0?POWERS.rush.color:game.powers.slow>0?POWERS.slow.color:'#f3ffcc';ctx.shadowColor=ballColor;ctx.shadowBlur=12;ctx.fillStyle=ballColor;ctx.beginPath();ctx.arc(game.ball.x,game.ball.y,R,0,2*Math.PI);ctx.fill();ctx.shadowBlur=0;
+ for(const p of particles){
+  ctx.save();ctx.globalAlpha=Math.min(1,p.t/.3);ctx.translate(p.x,p.y);ctx.rotate(p.angle);
+  ctx.fillStyle=shade(p.color,-.35);ctx.beginPath();ctx.moveTo(-p.s,-p.s*.5);ctx.lineTo(p.s,-p.s);ctx.lineTo(p.s*.5,p.s);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=shade(p.color,.35);ctx.lineWidth=.55;ctx.stroke();ctx.restore();
+ }
+ const paddleColor=game.powers.shrink>0?POWERS.shrink.color:game.powers.wide>0?POWERS.wide.color:'#dfff79';
+ drawPaddle(game.paddle,paddleColor);
+ const ballColor=game.powers.rush>0?POWERS.rush.color:game.powers.slow>0?POWERS.slow.color:'#d9e9f1';
+ drawBall(game.ball,ballColor);
 }
 function frame(now){
  if(!prev)prev=now;
@@ -119,7 +206,7 @@ function frame(now){
  let axis=0;for(const key of keys){if(left.has(key))axis=-1;if(right.has(key))axis=1}
  while(acc>=STEP){step(game,STEP,axis);if(game.event)burst(game.event);acc-=STEP;}
  if(game.phase==='running'&&!reduced.matches){trail.push({x:game.ball.x,y:game.ball.y});if(trail.length>6)trail.shift()}else trail=[];
- for(const p of particles){p.x+=p.vx*elapsed;p.y+=p.vy*elapsed;p.t-=elapsed}particles=particles.filter(p=>p.t>0);
+ for(const p of particles){p.x+=p.vx*elapsed;p.y+=p.vy*elapsed;p.vy+=130*elapsed;p.angle+=p.spin*elapsed;p.t-=elapsed}particles=particles.filter(p=>p.t>0);
  sync();draw();requestAnimationFrame(frame);
 }
 resize();sync();requestAnimationFrame(frame);
