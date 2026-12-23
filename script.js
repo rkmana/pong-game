@@ -35,10 +35,9 @@ function sync(){
  if(data){$('kicker').textContent=data[0];$('title').textContent=data[1];if(menu){const dot=document.createElement('span');dot.textContent='.';$('title').append(dot)}$('button-text').textContent=data[2];$('announce').textContent=data[0]+'. '+data[1];}
 }
 function resetRun(mode=game.mode){game=createGame(mode,1,game.width);keys.clear();particles=[];trail=[];lastPhase='';lastHUD='';lastPowers='';acc=0;}
-async function beginMode(mode){
+function beginMode(mode){
  if(starting||hasPlayed)return;starting=true;
  try{
-  if(window.matchMedia('(min-width:820px) and (pointer:fine)').matches&&!document.fullscreenElement&&document.documentElement.requestFullscreen){try{await document.documentElement.requestFullscreen()}catch{}}
   resetRun(mode);hasPlayed=true;resize();start(game);sync();focusCourt();
  }finally{starting=false}
 }
