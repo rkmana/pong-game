@@ -1,36 +1,28 @@
-# Pong Game
+# Rebound Arcade
 
-A simple browser-based implementation of the classic Pong game. This project is a fun and interactive way to relive the retro gaming experience directly in your browser.
+A modern, browser-only paddle arcade by Rahul Kumar Manna, built on the original Pong game.
 
-## Live Demo
+- **Brick breaker:** ten unique brick layouts, reinforced blocks (one, two or three hits), rising difficulty, three lives, level-clear bonuses, and a practice level selector.
+- **Classic Pong:** single-player versus a computer, first to seven points.
+- **Responsive controls:** drag or move the pointer on the court, or use Left/Right and A/D. Space launches or pauses; Escape pauses.
+- **Local progress:** personal best and completed-level markers are saved on this browser where storage is available.
+- No accounts, database, API, external assets or installation for the deployed game.
 
-Play the game here: [Pong Game](https://rahulkumarmanna.github.io/pong-game/)
+## Play
+[Live game](https://rkmana.github.io/pong-game/)
 
-## Features
+## Run locally
+Clone this repository, then serve the directory with any static server:
+```sh
+python -m http.server 8000
+```
+Open http://localhost:8000. ES modules require HTTP rather than opening the HTML file directly.
 
-- **Single Player Mode**: Play against an AI opponent.
-- **Classic Design**: Minimalistic and nostalgic design, staying true to the original Pong game.
-- **Smooth Gameplay**: Responsive controls and real-time paddle movement.
-- **Score Tracking**: Displays the score for both players.
+## Test
+```sh
+node --test test/*.test.mjs
+```
+The core engine uses a fixed simulation step, independent of the display's refresh rate. Tests cover level layouts, wall/paddle collisions, reinforced bricks, progression, game over, and classic scoring. Rendering uses responsive Canvas 2D with a capped device-pixel ratio.
 
-## Technologies Used
-
-- **HTML5**: Markup structure for the game canvas.
-- **CSS3**: Styling for the webpage.
-- **JavaScript (ES6)**: Game logic, controls, and animations.
-
-## How to Play
-
-1. Use your keyboard to control the paddle:
-   - **Arrow Up**: Move paddle up.
-   - **Arrow Down**: Move paddle down.
-2. Prevent the ball from crossing your paddle while trying to score against the AI opponent.
-3. First player to reach the target score wins the game!
-
-## Installation
-
-To play the game locally:
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/rahulkumarmanna/pong-game.git
+## License
+MIT. See [LICENSE](LICENSE).

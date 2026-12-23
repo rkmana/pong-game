@@ -1,14 +1,22 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pong</title>
-    <link rel="icon" type="image/png" href="https://www.google.com/s2/u/0/favicons?domain=rahul.design">
-    <link rel="stylesheet" href="style.css">
-</head>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101519"><meta name="description" content="A ten-level brick breaker and classic Pong game."><title>Rebound Arcade | Pong & Brick Breaker</title><link rel="icon" href="./icon.svg?v=9febd41679fd" type="image/svg+xml"><link rel="stylesheet" href="./style.css?v=9bda7560288c"></head>
 <body>
-    <!-- Script -->
-    <script src="script.js"></script>
-</body>
-</html>
+<header class="mast"><a class="brand" href="./" aria-label="Rebound Arcade home"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="10" fill="#e7ff85"/><path d="M10 28h20M12 18l12-10 4 18" fill="none" stroke="#101519" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="18" r="3" fill="#101519"/></svg><span>rebound<span class="brand-sub"> / ARCADE</span></span></a><div class="credit">Built by Rahul Kumar Manna <a href="https://github.com/rkmana" aria-label="GitHub profile">GitHub</a> <a href="https://www.linkedin.com/in/r-manna/" aria-label="LinkedIn profile">LinkedIn</a></div></header>
+<main>
+<div class="intro"><div><p class="eyebrow"><span></span> THE PADDLE CLUB · EST. 01</p><h1>Break the wall<span>.</span></h1><p class="lede">One paddle. Ten worlds. Keep the rally going.</p></div><div class="mode" role="group" aria-label="Game mode"><button id="brick-mode" aria-pressed="true">Brick breaker</button><button id="classic-mode" aria-pressed="false">Classic Pong</button></div></div>
+<div class="arcade">
+<section class="cabinet" aria-label="Game">
+<div class="scoreboard"><div><small id="metric-one">LEVEL</small><strong id="value-one">01<span>/10</span></strong></div><div><small id="metric-two">SCORE</small><strong id="value-two">00000</strong></div><div><small id="metric-three">LIVES</small><strong id="value-three">3</strong></div><button class="square" id="pause" aria-label="Pause game" title="Pause game" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button></div>
+<div class="board">
+<canvas id="court" width="480" height="600" tabindex="0" aria-label="Paddle game; use left and right arrow keys or move your pointer. Space starts or pauses."></canvas>
+<div class="overlay" id="overlay"><div class="overlay-card"><p class="eyebrow" id="overlay-kicker">READY / LEVEL 01</p><h2 id="overlay-title">First light</h2><p id="overlay-text">Break every brick. Aim with the edges of your paddle.</p><button class="primary" id="action">Launch ball</button><button class="ghost" id="overlay-restart" hidden>Restart run</button></div></div>
+</div>
+<div class="gamebar"><span id="remaining">30 bricks remaining</span><span class="live-label" id="state-label">READY TO SERVE</span></div>
+</section>
+<aside class="console"><section class="panel mission"><p class="eyebrow">YOUR RUN</p><h2 id="mission-name">First light</h2><p id="mission-description">A clean opening wall.</p><div class="best"><span>Personal best</span><strong id="best">0</strong></div></section>
+<section id="level-panel" class="panel"><div class="panel-title"><h2>Level select</h2><span>01—10</span></div><p class="muted">Choose any level to practice. Clear the board to advance.</p><div class="levels" id="levels" role="group" aria-label="Select starting level"></div><div class="legend"><span><i class="one"></i>1 hit</span><span><i class="two"></i>2 hits</span><span><i class="three"></i>3 hits</span></div></section>
+<section class="panel controls"><h2>Controls</h2><p><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to steer</p><p><kbd>Space</kbd> to launch / pause</p><p>On touch screens, drag across the court to move the paddle.</p><button id="restart" class="secondary">Restart game</button></section></aside>
+</div>
+<p id="announce" class="sr-only" aria-live="polite"></p>
+</main><footer><span>REBOUND / BROWSER ARCADE</span><span>Runs locally · No account required</span></footer>
+<script type="module" src="./script.js?v=f7e5bc2af57e"></script></body></html>
