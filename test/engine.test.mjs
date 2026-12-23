@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {W,H,R,STEP,levels,makeBricks,createGame,start,advance,pause,move,step} from '../engine.mjs';
+import {W,H,R,STEP,levels,makeBricks,createGame,resizeGame,start,advance,pause,move,step} from '../engine.mjs';
 test('ten unique, nonempty, in-bounds brick maps',()=>{
  assert.equal(levels.length,10);const maps=new Set();
  for(let i=1;i<=10;i++){const a=makeBricks(i);assert.ok(a.length>=20);maps.add(a.map(b=>b.x+':'+b.y).join(','));for(const b of a){assert.ok(b.x>=0&&b.x+b.w<=W&&b.y>0&&b.y+b.h<H-150);assert.ok(b.hp>=1&&b.hp<=3);}}
@@ -53,4 +53,19 @@ test('AI paddle bounces only toward the player',()=>{
 });
 test('full-speed long simulation remains finite and inside walls in every board',()=>{
  for(let i=1;i<=10;i++){const g=createGame('bricks',i);start(g);for(let n=0;n<20000&&g.phase==='running';n++){move(g,g.ball.x);step(g,STEP);assert.ok(Number.isFinite(g.ball.vx)&&Number.isFinite(g.ball.vy));assert.ok(g.ball.x>=R-.001&&g.ball.x<=W-R+.001);}}
+});
+
+test('every portrait and landscape board keeps bricks clear of walls and paddle',()=>{
+ for(const width of [240,300,480,1000,1600]){
+  for(let i=1;i<=10;i++){const a=makeBricks(i,width);assert.ok(a.every(q=>q.x>=2*R&&q.x+q.w<=width-2*R&&q.y+q.h<380));}
+  const g=createGame('bricks',10,width);start(g);for(let i=0;i<10000&&g.phase==='running';i++){move(g,g.ball.x);step(g);assert.ok(g.ball.x>=R-.001&&g.ball.x<=width-R+.001);}
+ }
+});
+test('resize preserves brick damage, score and current level, and clamps paddle',()=>{
+ const g=createGame('bricks',5,1000);g.bricks[0].hp=0;g.score=777;move(g,999);resizeGame(g,260);
+ assert.equal(g.level,5);assert.equal(g.score,777);assert.equal(g.bricks[0].hp,0);assert.ok(g.paddle.x+g.paddle.w<=260);
+ resizeGame(g,1380);assert.equal(g.bricks[0].hp,0);assert.equal(g.score,777);
+});
+test('launch speed rises and paddle narrows each successive level',()=>{
+ let last=0,wide=Infinity;for(let i=1;i<=10;i++){const g=createGame('bricks',i,1000);start(g);const speed=Math.hypot(g.ball.vx,g.ball.vy);assert.ok(speed>last&&g.paddle.w<wide);last=speed;wide=g.paddle.w;}
 });
