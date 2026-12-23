@@ -7,7 +7,7 @@ A full-window browser arcade by Rahul Kumar Manna. Choose Classic Pong or Brick 
 - Classic Pong: play against the computer, first to seven points.
 - Levels unlock sequentially after clearing every brick. Increasing speed, narrower paddles and reinforced bricks raise difficulty.
 - Three lives per run, a level-clear bonus, local personal best, and a full-window layout on desktop (native fullscreen is optional via the browser).
-- Pointer or touch drag to steer; Left/Right or A/D on keyboard. Space, P or Escape pauses.
+- Direct mouse tracking with the cursor hidden only during play, or touch drag to steer; Left/Right or A/D on keyboard. Space, P or Escape pauses.
 - Browser-only: no account, backend, external assets or API.
 
 ## Play

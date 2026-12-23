@@ -1,5 +1,5 @@
 import {W,H,R,STEP,levels,POWERS,createGame,resizeGame,start,advance,pause,move,step} from './engine.mjs?v=23f087d5245a';
-const $=id=>document.getElementById(id),canvas=$('court'),ctx=canvas.getContext('2d'),overlay=$('overlay'),action=$('action'),pauseBtn=$('pause'),reduced=matchMedia('(prefers-reduced-motion:reduce)');
+const $=id=>document.getElementById(id),canvas=$('court'),ctx=canvas.getContext('2d'),overlay=$('overlay'),action=$('action'),pauseBtn=$('pause'),playerPaddle=$('player-paddle'),reduced=matchMedia('(prefers-reduced-motion:reduce)');
 let game=createGame(),keys=new Set(),particles=[],trail=[],lastPhase='',lastHUD='',lastPowers='',prev=0,acc=0,drag=null,hasPlayed=false,starting=false;
 function readBest(){try{return Number(localStorage.getItem('rebound-v2-best'))||0}catch{return 0}}
 let best=readBest();
@@ -19,12 +19,27 @@ function updateHUD(){
   const timer=document.createElement('b');timer.textContent=seconds+'s';chip.append((POWERS[kind].bad?'− ':'')+POWERS[kind].name,timer);return chip;
  }));
 }
+// The player's paddle is a compositor-friendly element: pointer events move
+// it directly, without waiting for the canvas to repaint the whole brick field.
+let courtRect=null,paddleLayout='',paddleX=NaN;
+function syncPaddle(){
+ if(!courtRect||!courtRect.width)return;
+ const p=game.paddle,scale=courtRect.width/game.width;
+ const accent=game.powers.shrink>0?POWERS.shrink.color:game.powers.wide>0?POWERS.wide.color:'#dfff79';
+ const layout=[p.w*scale,p.y/H*100,p.h/H*100,accent].join('|');
+ if(layout!==paddleLayout){
+  playerPaddle.style.width=p.w*scale+'px';
+  playerPaddle.style.top=p.y/H*100+'%';playerPaddle.style.height=p.h/H*100+'%';
+  playerPaddle.style.setProperty('--paddle-accent',accent);paddleLayout=layout;
+ }
+ const x=p.x*scale;if(x!==paddleX){playerPaddle.style.transform='translate3d('+x+'px,0,0)';paddleX=x;}
+}
 function focusCourt(){canvas.focus({preventScroll:true})}
 function sync(){
  if(game.mode==='bricks'&&game.score>best){best=game.score;try{localStorage.setItem('rebound-v2-best',String(best))}catch{}}
  updateHUD();const phase=game.phase;if(lastPhase===phase)return;lastPhase=phase;
  const classic=game.mode==='classic',menu=!hasPlayed;
- overlay.hidden=phase==='running';pauseBtn.hidden=phase!=='running';
+ overlay.hidden=phase==='running';pauseBtn.hidden=phase!=='running';canvas.classList.toggle('playing',phase==='running');
  $('mode-choices').hidden=!menu;action.hidden=menu;$('back-modes').hidden=menu||!['paused','lost','won'].includes(phase);
  let data;
  if(phase==='ready')data=menu?['01 – 10','REBOUND','']:classic?['FIRST TO 7','Pong','Continue']:['LEVEL '+String(game.level).padStart(2,'0'),levels[game.level-1].name,'Continue'];
@@ -64,17 +79,24 @@ document.addEventListener('keyup',e=>keys.delete(e.key));
 function stopFocus(){keys.clear();drag=null;stop()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopFocus()});window.addEventListener('blur',stopFocus);
 document.addEventListener('fullscreenchange',()=>{resize();if(!document.fullscreenElement)stop()});
-function point(e){const rect=canvas.getBoundingClientRect();if(rect.width>0&&(game.phase==='running'||game.phase==='ready'))move(game,(e.clientX-rect.left)*game.width/rect.width)}
+function point(e){
+ const rect=courtRect;
+ if(rect&&rect.width>0&&game.phase==='running'){
+  move(game,(e.clientX-rect.left)*game.width/rect.width);syncPaddle();
+ }
+}
 canvas.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;drag=e.pointerId;try{canvas.setPointerCapture(e.pointerId)}catch{}point(e);focusCourt()});
 canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.pointerId===drag)point(e)});
+canvas.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')point(e)});
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,e=>{if(drag===e.pointerId)drag=null});
 function resize(){
  const r=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
  if(r.width>0&&r.height>0){
+  courtRect=r;
   canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);
   const newWidth=Math.max(200,Math.round(r.width*H/r.height));
   if(Math.abs(newWidth-game.width)>1){resizeGame(game,newWidth);brickTiles.clear();trail=[];particles=[];}
-  draw();
+  syncPaddle();draw();
  }
 }
 new ResizeObserver(resize).observe(canvas);
@@ -195,8 +217,6 @@ function draw(){
   ctx.fillStyle=shade(p.color,-.35);ctx.beginPath();ctx.moveTo(-p.s,-p.s*.5);ctx.lineTo(p.s,-p.s);ctx.lineTo(p.s*.5,p.s);ctx.closePath();ctx.fill();
   ctx.strokeStyle=shade(p.color,.35);ctx.lineWidth=.55;ctx.stroke();ctx.restore();
  }
- const paddleColor=game.powers.shrink>0?POWERS.shrink.color:game.powers.wide>0?POWERS.wide.color:'#dfff79';
- drawPaddle(game.paddle,paddleColor);
  const ballColor=game.powers.rush>0?POWERS.rush.color:game.powers.slow>0?POWERS.slow.color:'#d9e9f1';
  drawBall(game.ball,ballColor);
 }
@@ -207,6 +227,6 @@ function frame(now){
  while(acc>=STEP){step(game,STEP,axis);if(game.event)burst(game.event);acc-=STEP;}
  if(game.phase==='running'&&!reduced.matches){trail.push({x:game.ball.x,y:game.ball.y});if(trail.length>6)trail.shift()}else trail=[];
  for(const p of particles){p.x+=p.vx*elapsed;p.y+=p.vy*elapsed;p.vy+=130*elapsed;p.angle+=p.spin*elapsed;p.t-=elapsed}particles=particles.filter(p=>p.t>0);
- sync();draw();requestAnimationFrame(frame);
+ sync();syncPaddle();draw();requestAnimationFrame(frame);
 }
 resize();sync();requestAnimationFrame(frame);

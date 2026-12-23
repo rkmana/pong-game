@@ -5,7 +5,7 @@
 .mark{display:flex;align-items:center;gap:9px;color:var(--lime);min-width:0}.mark span{font:850 .88rem/1 monospace;letter-spacing:.12em}
 .readouts{display:flex;justify-content:center;align-items:center;gap:clamp(15px,6vw,95px)}.readouts>div{min-width:0}.readouts small{display:block;font:700 .65rem/1.3 monospace;letter-spacing:.13em;color:var(--muted);margin-bottom:3px}.readouts strong{font:850 clamp(1rem,2.1vw,1.6rem)/1 ui-monospace,monospace;letter-spacing:-.05em;color:#f2f9ee;white-space:nowrap}.readouts strong span{color:#8c9cae;font-size:.65em}.hearts{display:flex;gap:4px;height:26px;align-items:center}.hearts svg{width:20px;height:20px;fill:#ff79a9;filter:drop-shadow(0 0 7px #ff659969)}.hearts svg.empty{fill:#344352;filter:none}
 .pause{justify-self:end;width:44px;height:44px;border-radius:12px;background:#172632;border:1px solid #3e5266;display:grid;place-items:center}.pause svg{width:20px;height:20px}.pause:hover{border-color:var(--lime)}
-.court-shell{flex:1 1 auto;min-height:0;min-width:0;position:relative;overflow:hidden;isolation:isolate}canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}canvas:focus{outline:none}canvas:focus-visible{outline-offset:-2px}
+.court-shell{flex:1 1 auto;min-height:0;min-width:0;position:relative;overflow:hidden;isolation:isolate}canvas{display:block;width:100%;height:100%;touch-action:none;cursor:default}canvas:focus{outline:none}canvas:focus-visible{outline-offset:-2px}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;padding:8px}
 .splash{pointer-events:auto;text-align:center;width:min(90%,440px);transform:translateY(46%);padding:clamp(18px,3vw,35px) clamp(16px,4vw,40px);border-radius:22px;background:linear-gradient(160deg,#0c1b2aee,#08111bf8);border:1px solid #536275;box-shadow:0 20px 60px #03070cbb}
 .overline{font:800 .75rem/1.2 ui-monospace,monospace;letter-spacing:.17em;color:#98abbc;margin:0 0 8px}.splash h1{margin:0 0 22px;font-weight:950;font-size:clamp(2rem,5.1vw,3.85rem);letter-spacing:-.07em;line-height:.99;overflow-wrap:anywhere}.splash h1 span{color:var(--lime)}
@@ -34,3 +34,11 @@
 
 .power-chip.nerf{border-style:dashed;background:#2c111aec}
 @media(max-width:390px){.power-hud{max-width:calc(100% - 8px);gap:3px}.power-chip{font-size:.59rem;padding-inline:5px;gap:3px}}
+
+/* The actual playing paddle is the only cursor while on the court.
+   Keep browser/menu/header controls normally clickable and visible. */
+@media(any-pointer:fine){#court.playing{cursor:none}}
+.player-paddle{position:absolute;left:0;top:93%;height:2%;width:0;pointer-events:none;z-index:0;will-change:transform;overflow:hidden;border-radius:4px;background:linear-gradient(#f3f8ff 0%,#8b9aa7 18%,#4c5b6a 35%,#b7c5d0 58%,#53606a 78%,#17222b 100%);box-shadow:0 2px 5px #0009}
+.player-paddle::before{content:"";position:absolute;left:2%;right:2%;top:9%;height:18%;border-radius:1px;background:#eef5f7}
+.player-paddle i{position:absolute;left:5%;right:5%;top:27%;height:45%;border-radius:1px;background:repeating-linear-gradient(90deg,transparent 0px,transparent 3px,#ffffff20 3px,#ffffff20 4px),linear-gradient(#1d2832,#35424d,#111921)}
+.player-paddle::after{content:"";position:absolute;left:5%;right:5%;top:74%;height:11%;min-height:1px;border-radius:1px;background:var(--paddle-accent,#dfff79)}
