@@ -1,4 +1,6 @@
 export const W=480,H=600,R=7,STEP=1/120;
+export const POWERS={wide:{name:'Wide paddle',seconds:12,color:'#9af5d5',letter:'W'},slow:{name:'Slow ball',seconds:8,color:'#9ccaff',letter:'S'},shield:{name:'Shield',seconds:12,color:'#ffd485',letter:'+'}};
+const POWER_ORDER=['wide','slow','shield'],DROP_RADIUS=11,SHIELD_Y=H-18;
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const shape=(name,colors,rows)=>({name,colors,rows});
 export const levels=[
@@ -32,18 +34,42 @@ export function makeBricks(level,width=W){
  }return out;
 }
 function paddleWidth(level,width){return Math.min(width*.31,Math.max(43,(98-4.3*(level-1))*Math.pow(width/480,.42)))}
+function classicWidth(width){return Math.min(width*.26,Math.max(45,84*Math.pow(width/480,.42)))}
+function actualWidth(g){const base=paddleWidth(g.level,g.width);return g.powers.wide>0?Math.min(g.width*.46,base*1.55):base}
+function updatePaddle(g){const center=g.paddle.x+g.paddle.w/2;g.paddle.w=actualWidth(g);g.paddle.x=clamp(center-g.paddle.w/2,0,g.width-g.paddle.w)}
+function clearPowers(g){if(g.mode!=='bricks')return;g.drops=[];g.powers={wide:0,slow:0,shield:0};updatePaddle(g)}
+function dropPower(g,brick){
+ g.broken++;if(g.broken!==4&&!(g.broken>4&&(g.broken-4)%5===0))return;
+ const kind=POWER_ORDER[g.powerCursor++%POWER_ORDER.length];
+ g.drops.push({kind,x:brick.x+brick.w/2,y:brick.y+brick.h/2});
+}
+function powerTick(g,dt){
+ if(g.mode!=='bricks')return;
+ const hadWide=g.powers.wide>0;
+ for(const kind of POWER_ORDER)g.powers[kind]=Math.max(0,g.powers[kind]-dt);
+ if(hadWide&&g.powers.wide===0)updatePaddle(g);
+ const active=[];
+ for(const d of g.drops){const last=d.y;d.y+=145*dt;
+  if(last+DROP_RADIUS<=g.paddle.y+.03&&d.y+DROP_RADIUS>=g.paddle.y&&d.x+DROP_RADIUS>=g.paddle.x&&d.x-DROP_RADIUS<=g.paddle.x+g.paddle.w){
+   g.powers[d.kind]=POWERS[d.kind].seconds;
+   if(d.kind==='wide')updatePaddle(g);
+   g.event={kind:'power',power:d.kind,x:d.x,y:g.paddle.y};
+  }else if(d.y-DROP_RADIUS<=H)active.push(d);
+ }
+ g.drops=active;
+}
 export function createGame(mode='bricks',level=1,width=W){
- const g={mode,level:clamp(Math.floor(level)||1,1,10),width,phase:'ready',score:0,lives:3,player:0,cpu:0,paddle:{x:0,y:558,w:0,h:12},ai:{x:0,y:26,w:84,h:12},ball:{x:width/2,y:532,vx:0,vy:0},bricks:[],serveCount:0,event:null};
- g.paddle.w=mode==='bricks'?paddleWidth(g.level,width):84;g.paddle.x=(width-g.paddle.w)/2;g.ai.x=(width-g.ai.w)/2;
+ const g={mode,level:clamp(Math.floor(level)||1,1,10),width,phase:'ready',score:0,lives:3,player:0,cpu:0,paddle:{x:0,y:558,w:0,h:12},ai:{x:0,y:26,w:84,h:12},ball:{x:width/2,y:532,vx:0,vy:0},bricks:[],serveCount:0,event:null,drops:[],powers:{wide:0,slow:0,shield:0},broken:0,powerCursor:0};
+ g.paddle.w=mode==='bricks'?paddleWidth(g.level,width):classicWidth(width);g.ai.w=classicWidth(width);g.paddle.x=(width-g.paddle.w)/2;g.ai.x=(width-g.ai.w)/2;
  if(mode==='bricks')g.bricks=makeBricks(g.level,width);
  resetServe(g);return g;
 }
 export function resizeGame(g,width){
  if(!Number.isFinite(width)||width<200||Math.abs(width-g.width)<.5)return;
  const ratio=width/g.width,center=(g.paddle.x+g.paddle.w/2)*ratio;
- g.width=width;g.paddle.w=g.mode==='bricks'?paddleWidth(g.level,width):84;
+ g.width=width;g.paddle.w=g.mode==='bricks'?actualWidth(g):classicWidth(width);const aiCenter=(g.ai.x+g.ai.w/2)*ratio;g.ai.w=classicWidth(width);
  g.paddle.x=clamp(center-g.paddle.w/2,0,width-g.paddle.w);
- g.ai.x=clamp((g.ai.x+g.ai.w/2)*ratio-g.ai.w/2,0,width-g.ai.w);
+ g.ai.x=clamp(aiCenter-g.ai.w/2,0,width-g.ai.w);for(const d of g.drops)d.x=clamp(d.x*ratio,DROP_RADIUS,width-DROP_RADIUS);
  g.ball.x=clamp(g.ball.x*ratio,R,width-R);
  if(g.mode==='bricks'){const old=g.bricks;g.bricks=makeBricks(g.level,width).map((q,i)=>({...q,hp:old[i]?.hp??q.hp}));}
  if(g.phase==='ready')g.ball.x=g.paddle.x+g.paddle.w/2;
@@ -59,7 +85,7 @@ export function start(g){
 }
 export function advance(g){
  if(g.phase!=='level-clear'||g.level===10)return false;
- g.level++;g.bricks=makeBricks(g.level,g.width);g.paddle.w=paddleWidth(g.level,g.width);g.paddle.x=clamp(g.paddle.x,0,g.width-g.paddle.w);g.lives=Math.min(3,g.lives+1);resetServe(g);return true;
+ g.level++;g.bricks=makeBricks(g.level,g.width);g.broken=0;clearPowers(g);g.lives=Math.min(3,g.lives+1);resetServe(g);return true;
 }
 export function pause(g){if(g.phase==='running')g.phase='paused';}
 export function move(g,x){
@@ -91,12 +117,12 @@ export function step(g,dt=STEP,axis=0){
   if(axis)move(g,g.paddle.x+g.paddle.w/2+axis*510*Math.sqrt(g.width/480)*dt);
  }
  if(g.phase!=='running')return;
- const b=g.ball,prevX=b.x,prevY=b.y;
+ powerTick(g,dt);const b=g.ball,prevX=b.x,prevY=b.y;
  if(g.mode==='classic'){
   const goal=b.vy<0?b.x:g.width/2,center=g.ai.x+g.ai.w/2;
-  g.ai.x=clamp(g.ai.x+clamp(goal-center,-190*dt,190*dt),0,g.width-g.ai.w);
+  g.ai.x=clamp(g.ai.x+clamp(goal-center,-190*Math.sqrt(g.width/480)*dt,190*Math.sqrt(g.width/480)*dt),0,g.width-g.ai.w);
  }
- b.x+=b.vx*dt;b.y+=b.vy*dt;
+ const ballDt=g.mode==='bricks'&&g.powers.slow>0?dt*.66:dt;b.x+=b.vx*ballDt;b.y+=b.vy*ballDt;
  if(b.x<=R){b.x=R;b.vx=Math.abs(b.vx);}if(b.x>=g.width-R){b.x=g.width-R;b.vx=-Math.abs(b.vx);}
  if(g.mode==='bricks'&&b.y<=R){b.y=R;b.vy=Math.abs(b.vy);}
  const p=g.paddle,a=g.ai;
@@ -105,10 +131,11 @@ export function step(g,dt=STEP,axis=0){
  if(g.mode==='bricks'){
   const hit=g.bricks.find(q=>q.hp>0&&overlaps(b,q));
   if(hit){
-   hitBrick(b,hit,prevX,prevY);hit.hp--;g.score+=hit.hp===0?100:25;g.event={kind:hit.hp?'hit':'break',x:hit.x+hit.w/2,y:hit.y+hit.h/2,row:hit.row};
-   if(g.bricks.every(q=>q.hp===0)){g.score+=g.level*250;g.phase=g.level===10?'won':'level-clear';return;}
+   hitBrick(b,hit,prevX,prevY);hit.hp--;g.score+=hit.hp===0?100:25;if(hit.hp===0)dropPower(g,hit);g.event={kind:hit.hp?'hit':'break',x:hit.x+hit.w/2,y:hit.y+hit.h/2,row:hit.row};
+   if(g.bricks.every(q=>q.hp===0)){g.score+=g.level*250;clearPowers(g);g.phase=g.level===10?'won':'level-clear';return;}
   }
-  if(b.y-R>H){g.lives--;if(g.lives<=0){g.lives=0;g.phase='lost';}else resetServe(g);}
+  if(g.powers.shield>0&&b.vy>0&&b.y+R>=SHIELD_Y){b.y=SHIELD_Y-R-.15;b.vy=-Math.abs(b.vy);g.powers.shield=0;g.event={kind:'shield',x:b.x,y:SHIELD_Y};}
+  if(b.y-R>H){clearPowers(g);g.lives--;if(g.lives<=0){g.lives=0;g.phase='lost';}else resetServe(g);}
  }else if(b.y-R>H||b.y+R<0){
   if(b.y<0)g.player++;else g.cpu++;
   if(g.player>=7||g.cpu>=7)g.phase=g.player>=7?'won':'lost';else resetServe(g);

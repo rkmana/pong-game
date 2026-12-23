@@ -1,8 +1,10 @@
 # Rebound
 
-A full-screen, ten-level brick breaker by Rahul Kumar Manna.
+A full-screen browser arcade by Rahul Kumar Manna. Choose Classic Pong or Brick Breaker to start.
 
-- Ten distinct pixel-art boards, from a heart to the final crown.
+- Brick Breaker: ten distinct pixel-art boards, from a heart to the final crown.
+- Catch falling bonuses with the paddle: Wide Paddle (12 seconds), Slow Ball (8 seconds), and Shield (12 seconds or one save). Bonuses expire during play and reset on a lost life or new level.
+- Classic Pong: play against the computer, first to seven points.
 - Levels unlock sequentially after clearing every brick. Increasing speed, narrower paddles and reinforced bricks raise difficulty.
 - Three lives per run, a level-clear bonus, local personal best, and full-screen support on desktop.
 - Pointer or touch drag to steer; Left/Right or A/D on keyboard. Space, P or Escape pauses.
@@ -16,6 +18,6 @@ A full-screen, ten-level brick breaker by Rahul Kumar Manna.
 python -m http.server 8000
 node --test test/*.test.mjs
 ```
-Open http://localhost:8000. The engine uses a fixed simulation step independent of display refresh rate, and adapts the court to the viewport aspect ratio. The classic Pong engine from the earlier revision is retained in the source history and engine tests; the current UI is focused on brick-breaking.
+Open http://localhost:8000. The engine uses a fixed simulation step independent of display refresh rate, and adapts the court to the viewport aspect ratio. Both modes share the responsive court. The tests cover wall and paddle collisions, all ten levels, classic scoring, and drop, catch, timer and shield behavior.
 
 MIT license. See [LICENSE](LICENSE).
