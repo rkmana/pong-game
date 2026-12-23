@@ -24,7 +24,7 @@ function sync(){
  if(game.mode==='bricks'&&game.score>best){best=game.score;try{localStorage.setItem('rebound-v2-best',String(best))}catch{}}
  updateHUD();const phase=game.phase;if(lastPhase===phase)return;lastPhase=phase;
  const classic=game.mode==='classic',menu=!hasPlayed;
- overlay.hidden=phase==='running';pauseBtn.hidden=phase!=='running';$('credit').hidden=!menu;
+ overlay.hidden=phase==='running';pauseBtn.hidden=phase!=='running';
  $('mode-choices').hidden=!menu;action.hidden=menu;$('back-modes').hidden=menu||!['paused','lost','won'].includes(phase);
  let data;
  if(phase==='ready')data=menu?['01 – 10','REBOUND','']:classic?['FIRST TO 7','Pong','Continue']:['LEVEL '+String(game.level).padStart(2,'0'),levels[game.level-1].name,'Continue'];
